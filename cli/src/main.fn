@@ -1,0 +1,247 @@
+package sinty.hostnamectl
+
+import linux
+import sinty.hostname
+import std.io
+import std.text
+import texts
+
+fn say(message String) void {
+    // Nothing can be done about a standard output that is closed.
+    discard io.WriteStdoutText(message)
+}
+
+fn complain(message String) void {
+    // Nothing can be done about a standard error that is closed.
+    discard io.WriteStderrText(message)
+}
+
+fn fail(message String) i32 {
+    complain("sinty-hostname: " + message + "\n")
+    1
+}
+
+fn usage() String {
+    "sinty-hostname - query and set the computer name on SintyOS\n\n" + "Usage:\n" +
+        "  sinty-hostname [status]                       show the hostname and machine details\n" +
+        "  sinty-hostname hostname [NAME]                show or set the hostname (root)\n" +
+        "      --static | --pretty | --transient         limit to one of the three names\n" +
+        "  sinty-hostname icon-name [NAME]               show or set the icon name (root)\n" +
+        "  sinty-hostname chassis [TYPE]                 show or set the chassis type (root)\n" +
+        "  sinty-hostname deployment [NAME]              show or set the deployment (root)\n" +
+        "  sinty-hostname location [TEXT]                show or set the location (root)\n" +
+        "  sinty-hostname --help\n\n" +
+        "Setting a name that is not a valid hostname, such as \"Living Room PC\", keeps it\n" +
+        "as the pretty name and derives the static hostname from it (\"living-room-pc\").\n" +
+        "An empty NAME resets the static hostname to the default.\n"
+}
+
+fn line(label String, value String) void {
+    if value == "" return
+    say(texts.PadLeft(label, 17) + ": " + value + "\n")
+}
+
+fn architecture() String {
+    const machine = linux.Machine()
+    if machine == "x86_64" return "x86-64"
+    if machine == "aarch64" return "arm64"
+    machine
+}
+
+fn status(system hostname.System) i32 {
+    const static = system.Static()
+    const transient = system.Transient()
+    const info = system.MachineInfo()
+    const kernel = hostname.KernelInfo()
+    if static != "" {
+        line("Static hostname", static)
+    } else {
+        line("Static hostname", "(unset)")
+    }
+    if transient != static {
+        line("Transient hostname", transient)
+    }
+    line("Pretty hostname", info.Get("PRETTY_HOSTNAME"))
+    line("Icon name", system.IconName())
+    line("Chassis", system.Chassis())
+    line("Deployment", info.Get("DEPLOYMENT"))
+    line("Location", info.Get("LOCATION"))
+    line("Machine ID", system.MachineID())
+    line("Operating System", system.OSRelease().Get("PRETTY_NAME"))
+    if kernel.Name != "" {
+        line("Kernel", kernel.Name + " " + kernel.Release)
+    }
+    line("Architecture", architecture())
+    line("Hardware Vendor", system.HardwareVendor())
+    line("Hardware Model", system.HardwareModel())
+    line("Firmware Version", system.FirmwareVersion())
+    0
+}
+
+// Which of the three names a command is about.
+struct scope {
+    static bool
+    pretty bool
+    transient bool
+    rest texts.List
+}
+
+fn readScope(args texts.List) scope {
+    var wanted = scope {
+        static = false
+        pretty = false
+        transient = false
+        rest = texts.NewList()
+    }
+    var index = 1
+    while index < args.Len() {
+        const argument = args.At(index)
+        index += 1
+        if argument == "--static" {
+            wanted.static = true
+            continue
+        }
+        if argument == "--pretty" {
+            wanted.pretty = true
+            continue
+        }
+        if argument == "--transient" {
+            wanted.transient = true
+            continue
+        }
+        wanted.rest.Append(text.Copy(argument))
+    }
+    wanted
+}
+
+fn showName(system hostname.System, wanted scope) i32 {
+    if wanted.pretty {
+        say(system.MachineInfo().Get("PRETTY_HOSTNAME") + "\n")
+        return 0
+    }
+    if wanted.static {
+        say(system.Static() + "\n")
+        return 0
+    }
+    say(system.Transient() + "\n")
+    0
+}
+
+fn valid(name String) bool {
+    const checked = hostname.ValidHostname(name)
+    match checked {
+        Ok: true
+        Err(reason): false
+    }
+}
+
+fn applyName(
+    system hostname.System,
+    name String,
+    clean String,
+    wanted scope
+) Result<void, String> {
+    if wanted.pretty {
+        var value = text.Copy(name)
+        if value == clean {
+            value = ""
+        }
+        system.SetMachineInfo("PRETTY_HOSTNAME", value) else reason {
+            return .Err(reason)
+        }
+    }
+    if wanted.static {
+        system.SetStatic(clean) else reason {
+            return .Err(reason)
+        }
+    }
+    if !wanted.transient return .Ok
+    var target = text.Copy(clean)
+    if target == "" {
+        target = system.Default()
+    }
+    system.SetTransient(target)
+}
+
+fn setName(system hostname.System, read scope) i32 {
+    var wanted = scope {
+        static = read.static
+        pretty = read.pretty
+        transient = read.transient
+        rest = texts.NewList()
+    }
+    if read.rest.Len() != 1 return fail("hostname: expected exactly one NAME argument")
+    if linux.User() != 0 return fail("hostname: must be run as root")
+    const name = read.rest.At(0)
+    if !wanted.static && !wanted.pretty && !wanted.transient {
+        wanted.static = true
+        wanted.pretty = true
+        wanted.transient = true
+    }
+    var clean = text.Copy(name)
+    if !valid(name) {
+        clean = hostname.Slug(name)
+    }
+    if (wanted.static || wanted.transient) && name != "" {
+        hostname.ValidHostname(clean) else reason {
+            return fail("hostname: " + reason)
+        }
+    }
+    applyName(system, name, clean, wanted) else reason {
+        return fail("hostname: " + reason)
+    }
+    0
+}
+
+fn nameCommand(system hostname.System, args texts.List) i32 {
+    const wanted = readScope(args)
+    if wanted.rest.Len() == 0 return showName(system, wanted)
+    setName(system, wanted)
+}
+
+fn currentInfo(system hostname.System, key String) String {
+    if key == "ICON_NAME" return system.IconName()
+    if key == "CHASSIS" return system.Chassis()
+    system.MachineInfo().Get(key)
+}
+
+fn infoCommand(system hostname.System, verb String, key String, args texts.List) i32 {
+    if args.Len() == 1 {
+        say(currentInfo(system, key) + "\n")
+        return 0
+    }
+    if args.Len() != 2 return fail(verb + ": expected exactly one argument")
+    if linux.User() != 0 return fail(verb + ": must be run as root")
+    system.SetMachineInfo(key, args.At(1)) else reason {
+        return fail(verb + ": " + reason)
+    }
+    0
+}
+
+fn infoKey(verb String) String {
+    if verb == "icon-name" return "ICON_NAME"
+    if verb == "chassis" return "CHASSIS"
+    if verb == "deployment" return "DEPLOYMENT"
+    if verb == "location" return "LOCATION"
+    ""
+}
+
+fn main(arguments [String]) i32 {
+    var args = texts.NewList()
+    for value in arguments {
+        args.Append(text.Copy(value))
+    }
+    const system = hostname.System { Root = "" }
+    if args.Len() == 0 return status(system)
+    const verb = args.At(0)
+    if verb == "-h" || verb == "--help" || verb == "help" {
+        say(usage())
+        return 0
+    }
+    if verb == "status" return status(system)
+    if verb == "hostname" || verb == "set-hostname" return nameCommand(system, args)
+    const key = infoKey(verb)
+    if key != "" return infoCommand(system, verb, key, args)
+    complain("sinty-hostname: unknown command " + texts.Quoted(verb) + "\n\n" + usage())
+    2
+}

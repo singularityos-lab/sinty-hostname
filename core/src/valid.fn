@@ -1,0 +1,159 @@
+package sinty.hostname
+
+import std.text
+import texts
+
+fn hostnameCharacter(code u64) bool {
+    const lower = code >= 97 && code <= 122
+    const upper = code >= 65 && code <= 90
+    const digit = code >= 48 && code <= 57
+    lower || upper || digit || code == 45
+}
+
+fn validLabel(label String) Result<void, String> {
+    const size = text.ByteLen(label)
+    if size == 0 return .Err("hostname has an empty label")
+    if texts.ByteAt(label, 0) == 45 || texts.ByteAt(label, size - 1) == 45 {
+        return .Err("hostname labels cannot start or end with a hyphen")
+    }
+    var index u64 = 0
+    while index < size {
+        const rune = texts.RuneAt(label, index)
+        if !hostnameCharacter(rune.Code) {
+            return .Err("hostname contains " + texts.QuotedRune(label, index))
+        }
+        index += rune.Width
+    }
+    .Ok
+}
+
+// Checks that a name can be the hostname of a machine: at most 64
+// characters, labels of letters, digits and hyphens with a dot between
+// them, and not `localhost`.
+fn ValidHostname(name String) Result<void, String> {
+    if name == "" return .Err("hostname is empty")
+    if text.ByteLen(name) > 64 return .Err("hostname is longer than 64 characters")
+    if name == "localhost" || text.EndsWith(name, ".localhost") {
+        return .Err("localhost is reserved")
+    }
+    const labels = texts.Split(name, 46)
+    var index = 0
+    while index < labels.Len() {
+        validLabel(labels.At(index)) else reason {
+            return .Err(reason)
+        }
+        index += 1
+    }
+    .Ok
+}
+
+// Checks that a text can be shown as the name or the place of a machine:
+// at most 255 bytes of UTF-8 without control characters.
+fn ValidPretty(name String) Result<void, String> {
+    const size = text.ByteLen(name)
+    if size > 255 return .Err("pretty hostname is longer than 255 bytes")
+    var index u64 = 0
+    while index < size {
+        const rune = texts.RuneAt(name, index)
+        if !rune.Valid return .Err("pretty hostname is not valid UTF-8")
+        index += rune.Width
+    }
+    index = 0
+    while index < size {
+        const rune = texts.RuneAt(name, index)
+        if texts.IsControl(rune.Code) {
+            return .Err("pretty hostname contains a control character")
+        }
+        index += rune.Width
+    }
+    .Ok
+}
+
+// Checks that a text names a kind of machine, or is empty.
+fn ValidChassis(chassis String) Result<void, String> {
+    if chassis == "" || ChassisKinds().Contains(chassis) return .Ok
+    .Err("unknown chassis " + texts.Quoted(chassis))
+}
+
+fn nameCharacter(code u64) bool {
+    const mark = code == 45 || code == 95 || code == 46
+    mark || texts.IsLetter(code) || texts.IsDigit(code)
+}
+
+fn validName(key String, value String) Result<void, String> {
+    const size = text.ByteLen(value)
+    var index u64 = 0
+    while index < size {
+        const rune = texts.RuneAt(value, index)
+        if !nameCharacter(rune.Code) {
+            const shown = texts.QuotedRune(value, index)
+            return .Err(texts.Lower(key) + " contains " + shown)
+        }
+        index += rune.Width
+    }
+    .Ok
+}
+
+fn validField(key String, value String) Result<void, String> {
+    if key == "PRETTY_HOSTNAME" || key == "LOCATION" return ValidPretty(value)
+    if key == "CHASSIS" return ValidChassis(value)
+    if key == "ICON_NAME" || key == "DEPLOYMENT" return validName(key, value)
+    .Err("unknown field " + key)
+}
+
+// Turns a name people read into one a network accepts: lower case
+// letters and digits, with one hyphen where spaces, dots, underscores or
+// hyphens were, at most 63 characters.
+fn Slug(pretty String) String {
+    var out = ""
+    var dash = false
+    const size = text.ByteLen(pretty)
+    var index u64 = 0
+    while index < size {
+        const rune = texts.RuneAt(pretty, index)
+        var code = rune.Code
+        if code >= 65 && code <= 90 {
+            code += 32
+        }
+        if code == 304 {
+            code = 105
+        }
+        if code == 8490 {
+            code = 107
+        }
+        const kept = (code >= 97 && code <= 122) || (code >= 48 && code <= 57)
+        const gap = code == 45 || code == 32 || code == 95 || code == 46
+        if kept {
+            out += texts.FromCode(code)
+            dash = false
+        }
+        if gap && out != "" && !dash {
+            out += "-"
+            dash = true
+        }
+        index += rune.Width
+    }
+    out = trimmedHyphens(out)
+    if text.ByteLen(out) > 63 {
+        out = trimmedEnd(texts.Slice(out, 0, 63))
+    }
+    out
+}
+
+fn trimmedEnd(value String) String {
+    var end = text.ByteLen(value)
+    while end > 0 && texts.ByteAt(value, end - 1) == 45 {
+        end -= 1
+    }
+    texts.Slice(value, 0, end)
+}
+
+fn trimmedHyphens(value String) String {
+    const kept = trimmedEnd(value)
+    const size = text.ByteLen(kept)
+    var start u64 = 0
+    while start < size && texts.ByteAt(kept, start) == 45 {
+        start += 1
+    }
+    texts.Slice(kept, start, size)
+}

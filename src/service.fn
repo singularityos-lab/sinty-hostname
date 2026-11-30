@@ -1,0 +1,279 @@
+package sinty.hostnamed
+
+import busservice
+import dbus
+import sinty.hostname
+import std.text
+import sysfiles
+import texts
+
+fn busName() String {
+    "org.freedesktop.hostname1"
+}
+
+fn object() busservice.Object {
+    busservice.Object {
+        Path = "/org/freedesktop/hostname1"
+        Interface = busName()
+        Methods = "SetHostname SetStaticHostname SetPrettyHostname SetIconName SetChassis " +
+            "SetDeployment SetLocation Describe"
+    }
+}
+
+fn propertyNames() texts.List {
+    texts.Fields(
+        "Hostname StaticHostname PrettyHostname DefaultHostname HostnameSource IconName " +
+        "Chassis Deployment Location KernelName KernelRelease KernelVersion " +
+        "OperatingSystemPrettyName OperatingSystemCPEName OperatingSystemHomeURL " +
+        "HardwareVendor HardwareModel FirmwareVersion"
+    )
+}
+
+fn setter(&description busservice.Introspection, method String, argument String) void {
+    description.Method(method)
+    description.In(argument, "s")
+    description.In("interactive", "b")
+}
+
+fn introspection() String {
+    var description = busservice.NewIntrospection(object().Path)
+    description.Introspectable()
+    description.Properties()
+    description.Interface(busName())
+    setter(&description, "SetHostname", "hostname")
+    setter(&description, "SetStaticHostname", "hostname")
+    setter(&description, "SetPrettyHostname", "hostname")
+    setter(&description, "SetIconName", "icon")
+    setter(&description, "SetChassis", "chassis")
+    setter(&description, "SetDeployment", "deployment")
+    setter(&description, "SetLocation", "location")
+    description.Method("Describe")
+    description.Out("json", "s")
+    const names = propertyNames()
+    var index = 0
+    while index < names.Len() {
+        description.Property(names.At(index), "s", "read")
+        index += 1
+    }
+    description.Peer()
+    description.Text()
+}
+
+// Reads every property of the machine, in the order they are published.
+fn properties(system hostname.System) sysfiles.Settings {
+    const info = system.MachineInfo()
+    const release = system.OSRelease()
+    const kernel = hostname.KernelInfo()
+    var values = sysfiles.NoSettings()
+    values.Set("Hostname", system.Transient())
+    values.Set("StaticHostname", system.Static())
+    values.Set("PrettyHostname", info.Get("PRETTY_HOSTNAME"))
+    values.Set("DefaultHostname", system.Default())
+    values.Set("HostnameSource", system.Source())
+    values.Set("IconName", system.IconName())
+    values.Set("Chassis", system.Chassis())
+    values.Set("Deployment", info.Get("DEPLOYMENT"))
+    values.Set("Location", info.Get("LOCATION"))
+    values.Set("KernelName", kernel.Name)
+    values.Set("KernelRelease", kernel.Release)
+    values.Set("KernelVersion", kernel.Version)
+    values.Set("OperatingSystemPrettyName", release.Get("PRETTY_NAME"))
+    values.Set("OperatingSystemCPEName", release.Get("CPE_NAME"))
+    values.Set("OperatingSystemHomeURL", release.Get("HOME_URL"))
+    values.Set("HardwareVendor", system.HardwareVendor())
+    values.Set("HardwareModel", system.HardwareModel())
+    values.Set("FirmwareVersion", system.FirmwareVersion())
+    values
+}
+
+// Puts the properties in the form the bus carries them.
+fn published(system hostname.System) busservice.Values {
+    const read = properties(system)
+    var values = busservice.NoValues()
+    var index = 0
+    while index < read.Len() {
+        const name = read.NameAt(index)
+        values.Text(name, read.Get(name))
+        index += 1
+    }
+    values
+}
+
+// Writes every property as one JSON object, with the names sorted.
+fn described(system hostname.System) String {
+    const read = properties(system)
+    const names = read.SortedNames()
+    var out = "{"
+    var index = 0
+    while index < names.Len() {
+        if index > 0 {
+            out += ","
+        }
+        const name = names.At(index)
+        out += texts.JSONText(name) + ":" + texts.JSONText(read.Get(name))
+        index += 1
+    }
+    out + "}"
+}
+
+// What a method that sets something asks for.
+struct change {
+    value String
+    interactive bool
+    valid bool
+}
+
+fn readChange(call dbus.Message) change {
+    var wanted = change { value = "" interactive = false valid = false }
+    if call.Signature != "sb" return wanted
+    const arguments = call.Arguments()
+    match arguments {
+        None: wanted
+        Some(decoder): {
+            var reader = decoder
+            wanted.value = reader.String()
+            wanted.interactive = reader.Bool()
+            wanted.valid = !reader.Failed()
+            wanted
+        }
+    }
+}
+
+// What one change did: the reply, and the properties to announce.
+struct outcome {
+    reply own dbus.Message
+    changed String
+}
+
+fn done(call dbus.Message, changed String) outcome {
+    outcome { reply = dbus.NewReturn(call) changed = text.Copy(changed) }
+}
+
+fn refused(call dbus.Message, reason String) outcome {
+    outcome { reply = busservice.Refused(call, reason) changed = "" }
+}
+
+fn failed(call dbus.Message, reason String) outcome {
+    outcome { reply = busservice.Failed(call, reason) changed = "" }
+}
+
+fn setHostname(call dbus.Message, system hostname.System, wanted String) outcome {
+    var name = text.Copy(wanted)
+    if name == "" {
+        name = system.Static()
+    }
+    if name == "" {
+        name = system.Default()
+    }
+    hostname.ValidHostname(name) else reason {
+        return refused(call, reason)
+    }
+    if name == system.Transient() return done(call, "")
+    system.SetTransient(name) else reason {
+        return failed(call, reason)
+    }
+    done(call, "Hostname")
+}
+
+fn setStaticHostname(call dbus.Message, system hostname.System, name String) outcome {
+    if name != "" {
+        hostname.ValidHostname(name) else reason {
+            return refused(call, reason)
+        }
+    }
+    if name == system.Static() return done(call, "")
+    system.SetStatic(name) else reason {
+        return failed(call, reason)
+    }
+    var transient = text.Copy(name)
+    if transient == "" {
+        transient = system.Default()
+    }
+    system.SetTransient(transient) else reason {
+        return failed(call, reason)
+    }
+    done(call, "StaticHostname Hostname HostnameSource")
+}
+
+fn setInfo(
+    call dbus.Message,
+    system hostname.System,
+    key String,
+    property String,
+    value String
+) outcome {
+    if system.MachineInfo().Get(key) == value return done(call, "")
+    system.SetMachineInfo(key, value) else reason {
+        return refused(call, reason)
+    }
+    if key == "CHASSIS" return done(call, property + " IconName")
+    done(call, property)
+}
+
+fn applyChange(call dbus.Message, system hostname.System, value String) outcome {
+    const member = text.Copy(call.Member)
+    if member == "SetHostname" return setHostname(call, system, value)
+    if member == "SetStaticHostname" return setStaticHostname(call, system, value)
+    if member == "SetPrettyHostname" {
+        return setInfo(call, system, "PRETTY_HOSTNAME", "PrettyHostname", value)
+    }
+    if member == "SetIconName" return setInfo(call, system, "ICON_NAME", "IconName", value)
+    if member == "SetChassis" return setInfo(call, system, "CHASSIS", "Chassis", value)
+    if member == "SetDeployment" {
+        return setInfo(call, system, "DEPLOYMENT", "Deployment", value)
+    }
+    setInfo(call, system, "LOCATION", "Location", value)
+}
+
+fn permission(member String) String {
+    if member == "SetHostname" return "org.freedesktop.hostname1.set-hostname"
+    if member == "SetStaticHostname" return "org.freedesktop.hostname1.set-static-hostname"
+    "org.freedesktop.hostname1.set-machine-info"
+}
+
+// Serves one change: checks the caller, applies it, announces what
+// changed and answers.
+fn serveChange(&bus busservice.Bus, call dbus.Message, system hostname.System) void {
+    const wanted = readChange(call)
+    if !wanted.valid {
+        bus.Answer(call, busservice.InvalidArguments(call))
+        return
+    }
+    const authority = busservice.SystemAuthority()
+    if !authority.Allows(&bus, call, permission(call.Member), wanted.interactive) {
+        bus.Answer(call, busservice.Denied(call, "not authorized"))
+        return
+    }
+    const applied = applyChange(call, system, wanted.value)
+    const outcome { reply changed } = applied
+    if changed != "" {
+        bus.Announce(object().Changed(published(system), changed))
+    }
+    bus.Answer(call, $reply)
+}
+
+fn serveMethod(&bus busservice.Bus, call dbus.Message, system hostname.System) void {
+    if call.Member != "Describe" {
+        serveChange(&bus, call, system)
+        return
+    }
+    if call.Signature != "" {
+        bus.Answer(call, busservice.InvalidArguments(call))
+        return
+    }
+    bus.Answer(call, busservice.TextReply(call, described(system)))
+}
+
+// Serves one call to the service.
+fn Serve(&bus busservice.Bus, call dbus.Message, system hostname.System) void {
+    const here = object()
+    const route = here.Route(call)
+    match route {
+        Peer: bus.Answer(call, busservice.PeerReply(call, text.Copy(bus.ServerID)))
+        Introspect: bus.Answer(call, here.Described(call, introspection()))
+        Properties: bus.Answer(call, here.ReadOnly(call, published(system)))
+        Method: serveMethod(&bus, call, system)
+        NoMethod: bus.Answer(call, busservice.UnknownMethod(call))
+        NoInterface: bus.Answer(call, busservice.UnknownInterface(call))
+    }
+}

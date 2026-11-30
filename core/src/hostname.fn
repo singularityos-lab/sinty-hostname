@@ -1,0 +1,284 @@
+package sinty.hostname
+
+import linux
+import std.format
+import std.fs
+import std.text
+import sysfiles
+import texts
+
+// Names the directory that holds the writable settings.
+fn StateDir() String {
+    "/var/lib/singularity"
+}
+
+// Names the hostname of a system that sets none.
+fn FallbackDefault() String {
+    "sinty"
+}
+
+// Lists the kinds of machine a chassis can be.
+fn ChassisKinds() texts.List {
+    texts.Fields(
+        "desktop laptop convertible server tablet handset watch embedded vm container"
+    )
+}
+
+// The kernel that is running.
+struct Kernel {
+    Name String
+    Release String
+    Version String
+}
+
+// Tells which kernel is running.
+fn KernelInfo() Kernel {
+    Kernel {
+        Name = linux.KernelName()
+        Release = linux.KernelRelease()
+        Version = linux.KernelVersion()
+    }
+}
+
+// The names of a machine and what is known about it.
+struct System {
+    // Names a directory to look for every file under; empty on a running
+    // system.
+    Root String
+
+    fn path(self, name String) String {
+        self.Root + name
+    }
+
+    // Names the file that holds the static hostname.
+    fn StaticFile(self) String {
+        self.path(StateDir() + "/hostname")
+    }
+
+    // Names the file that holds what the machine was told about itself.
+    fn MachineInfoFile(self) String {
+        self.path(StateDir() + "/machine-info")
+    }
+
+    // Returns the hostname that was set to last, or nothing.
+    fn Static(self) String {
+        sysfiles.FirstLine(self.StaticFile())
+    }
+
+    // Returns the hostname of a machine that was given none: the one the
+    // system ships, or `sinty`.
+    fn Default(self) String {
+        const shipped = self.OSRelease().Get("DEFAULT_HOSTNAME")
+        if valid(shipped) return shipped
+        const configured = sysfiles.FirstLine(self.path("/etc/hostname"))
+        if valid(configured) return configured
+        FallbackDefault()
+    }
+
+    // Returns the hostname the kernel has now.
+    fn Transient(self) String {
+        if self.Root != "" {
+            return sysfiles.FirstLine(self.path("/proc/sys/kernel/hostname"))
+        }
+        linux.HostName()
+    }
+
+    // Tells where the hostname comes from: `static` or `default`.
+    fn Source(self) String {
+        if self.Static() != "" return "static"
+        "default"
+    }
+
+    // Gives the kernel a hostname. It lasts until the next boot.
+    fn SetTransient(self, name String) Result<void, String> {
+        ValidHostname(name) else reason {
+            return .Err(reason)
+        }
+        if self.Root != "" {
+            const file = self.path("/proc/sys/kernel/hostname")
+            return sysfiles.WriteAtomic(file, name + "\n", 420)
+        }
+        linux.SetHostName(name) else {
+            return .Err("sethostname: the kernel refused the name")
+        }
+        .Ok
+    }
+
+    // Keeps a hostname across boots. An empty name forgets it.
+    fn SetStatic(self, name String) Result<void, String> {
+        if name == "" return sysfiles.Remove(self.StaticFile())
+        ValidHostname(name) else reason {
+            return .Err(reason)
+        }
+        sysfiles.WriteAtomic(self.StaticFile(), name + "\n", 420)
+    }
+
+    // Returns what the machine was told about itself: what the system
+    // ships, with what was set later over it.
+    fn MachineInfo(self) sysfiles.Settings {
+        var info = sysfiles.ReadSettings(self.path("/etc/machine-info"))
+        const later = sysfiles.ReadSettings(self.MachineInfoFile())
+        var index = 0
+        while index < later.Len() {
+            const name = later.NameAt(index)
+            info.Set(name, later.Get(name))
+            index += 1
+        }
+        info
+    }
+
+    // Tells the machine one thing about itself: `PRETTY_HOSTNAME`,
+    // `ICON_NAME`, `CHASSIS`, `DEPLOYMENT` or `LOCATION`. An empty value
+    // forgets it.
+    fn SetMachineInfo(self, key String, value String) Result<void, String> {
+        validField(key, value) else reason {
+            return .Err(reason)
+        }
+        var info = sysfiles.ReadSettings(self.MachineInfoFile())
+        if value == "" {
+            info.Unset(key)
+        } else {
+            info.Set(key, value)
+        }
+        const names = info.SortedNames()
+        var content = ""
+        var index = 0
+        while index < names.Len() {
+            const name = names.At(index)
+            content += name + "=" + sysfiles.ShellQuoted(info.Get(name)) + "\n"
+            index += 1
+        }
+        if content == "" return sysfiles.Remove(self.MachineInfoFile())
+        sysfiles.WriteAtomic(self.MachineInfoFile(), content, 420)
+    }
+
+    // Returns what the operating system says about itself.
+    fn OSRelease(self) sysfiles.Settings {
+        const first = sysfiles.ReadSettings(self.path("/etc/os-release"))
+        if first.Len() > 0 return first
+        sysfiles.ReadSettings(self.path("/usr/lib/os-release"))
+    }
+
+    fn dmi(self, name String) String {
+        sysfiles.FirstLine(self.path("/sys/class/dmi/id/" + name))
+    }
+
+    // Names who made the machine.
+    fn HardwareVendor(self) String {
+        self.dmi("sys_vendor")
+    }
+
+    // Names the model of the machine.
+    fn HardwareModel(self) String {
+        self.dmi("product_name")
+    }
+
+    // Returns the version of the firmware.
+    fn FirmwareVersion(self) String {
+        self.dmi("bios_version")
+    }
+
+    // Returns the id of this installation.
+    fn MachineID(self) String {
+        sysfiles.FirstLine(self.path("/etc/machine-id"))
+    }
+
+    fn virtualized(self) bool {
+        const vendor = "|" + texts.Lower(self.HardwareVendor()) + "|"
+        const known = "|qemu|innotek gmbh|vmware, inc.|microsoft corporation|xen|" +
+            "parallels software international inc.|"
+        if vendor != "||" && found(known, vendor) return true
+        const processors = fs.ReadTextSync(self.path("/proc/cpuinfo"), 16777216) else {
+            return false
+        }
+        found(processors, " hypervisor")
+    }
+
+    // Works out the kind of machine from what the firmware says.
+    fn DetectChassis(self) String {
+        if self.virtualized() return "vm"
+        chassisOf(self.dmi("chassis_type"))
+    }
+
+    // Returns the kind of machine: the one it was told, or the one the
+    // firmware says.
+    fn Chassis(self) String {
+        const told = self.MachineInfo().Get("CHASSIS")
+        if told != "" return told
+        self.DetectChassis()
+    }
+
+    // Names the icon that stands for the machine.
+    fn IconName(self) String {
+        const told = self.MachineInfo().Get("ICON_NAME")
+        if told != "" return told
+        const chassis = self.Chassis()
+        if chassis == "" return "computer"
+        "computer-" + chassis
+    }
+}
+
+fn found(haystack String, needle String) bool {
+    const at = text.Find(haystack, needle)
+    match at {
+        None: false
+        Some(index): true
+    }
+}
+
+fn valid(name String) bool {
+    const checked = ValidHostname(name)
+    match checked {
+        Ok: true
+        Err(reason): false
+    }
+}
+
+// Reads the number the firmware gives the chassis, the way a decimal
+// integer with an optional sign is read; -1 when it is not one.
+fn chassisNumber(value String) i32 {
+    const size = text.ByteLen(value)
+    var index u64 = 0
+    var negative = false
+    if size > 0 && (texts.ByteAt(value, 0) == 43 || texts.ByteAt(value, 0) == 45) {
+        negative = texts.ByteAt(value, 0) == 45
+        index = 1
+    }
+    if index >= size || size - index > 9 return -1
+    var number = 0
+    while index < size {
+        const code = texts.ByteAt(value, index)
+        if code < 48 || code > 57 return -1
+        number = number * 10 + digitOf(code)
+        index += 1
+    }
+    if negative && number != 0 return -1
+    number
+}
+
+fn digitOf(code u64) i32 {
+    var digit = 0
+    var left = code - 48
+    while left > 0 {
+        digit += 1
+        left -= 1
+    }
+    digit
+}
+
+fn listed(numbers String, number i32) bool {
+    found(" " + numbers + " ", " " + format.I32(number) + " ")
+}
+
+fn chassisOf(kind String) String {
+    const number = chassisNumber(kind)
+    if number < 0 return ""
+    if listed("3 4 6 7 13 15 16 24", number) return "desktop"
+    if listed("8 9 10 14", number) return "laptop"
+    if number == 11 return "handset"
+    if listed("17 23 25 28 29", number) return "server"
+    if number == 30 return "tablet"
+    if listed("31 32", number) return "convertible"
+    if listed("33 34 35 36", number) return "embedded"
+    ""
+}

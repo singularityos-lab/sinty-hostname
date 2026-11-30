@@ -1,0 +1,137 @@
+state
+write /etc/os-release NAME=Sinty\nPRETTY_NAME="Sinty OS 1"\nDEFAULT_HOSTNAME=sinty-box\nCPE_NAME=cpe:/o:sinty\nHOME_URL='https://sinty.dev'\n
+write /etc/hostname from-etc\n
+write /etc/machine-id 0123456789abcdef0123456789abcdef\n
+write /etc/machine-info PRETTY_HOSTNAME="Shipped \\"Name\\""\nCHASSIS=laptop\n# note\nbroken\n
+write /sys/class/dmi/id/sys_vendor  Acme Corp \n
+write /sys/class/dmi/id/product_name Model X\n
+write /sys/class/dmi/id/bios_version 1.2.3\n
+write /sys/class/dmi/id/chassis_type 10\n
+write /proc/cpuinfo flags : fpu vme\n
+state
+set-transient sinty-box
+set-static my-host
+state
+set-static
+state
+set-static bad_name
+set-static -x
+set-transient
+set-info PRETTY_HOSTNAME Living Room PC
+set-info LOCATION Rack 4, "left" $HOME `x` \\ end
+set-info ICON_NAME computer-tv
+set-info DEPLOYMENT prod.eu_1
+set-info CHASSIS tablet
+state
+set-info CHASSIS spaceship
+set-info ICON_NAME bad name
+set-info DEPLOYMENT a/b
+set-info DEPLOYMENT caffè-٣
+set-info ICON_NAME x☃
+set-info PRETTY_HOSTNAME tab\there
+set-info LOCATION xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+set-info OTHER v
+set-info PRETTY_HOSTNAME 日本語
+state
+set-info PRETTY_HOSTNAME
+set-info LOCATION
+set-info ICON_NAME
+set-info DEPLOYMENT
+set-info CHASSIS
+state
+write /etc/machine-info 
+write /sys/class/dmi/id/chassis_type 3\n
+state
+write /sys/class/dmi/id/chassis_type 11\n
+state
+write /sys/class/dmi/id/chassis_type 17\n
+state
+write /sys/class/dmi/id/chassis_type 30\n
+state
+write /sys/class/dmi/id/chassis_type 32\n
+state
+write /sys/class/dmi/id/chassis_type 35\n
+state
+write /sys/class/dmi/id/chassis_type 99\n
+state
+write /sys/class/dmi/id/chassis_type +9\n
+state
+write /sys/class/dmi/id/chassis_type -9\n
+state
+write /sys/class/dmi/id/chassis_type nine\n
+state
+write /sys/class/dmi/id/chassis_type 
+state
+write /sys/class/dmi/id/sys_vendor QEMU\n
+state
+write /sys/class/dmi/id/sys_vendor VMware, Inc.\n
+state
+write /sys/class/dmi/id/sys_vendor Acme\n
+write /proc/cpuinfo flags : fpu hypervisor vme\n
+state
+write /etc/os-release 
+write /usr/lib/os-release PRETTY_NAME=Fallback\nDEFAULT_HOSTNAME=bad_host\n
+state
+write /etc/hostname localhost\n
+state
+hostname a
+hostname A-b.c9
+hostname sinty
+hostname localhost
+hostname x.localhost
+hostname localhostx
+hostname 
+hostname .
+hostname a..b
+hostname a.
+hostname .a
+hostname -a
+hostname a-
+hostname a.-b
+hostname a_b
+hostname a b
+hostname caffè
+hostname a;b
+hostname a\tb
+hostname aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+hostname aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+hostname a.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+hostname ☃
+hostname a"b
+hostname a'b
+hostname a\\b
+pretty 
+pretty Living Room PC
+pretty tab\there
+pretty nl\nx
+pretty 日本語
+pretty xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+pretty xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+pretty del\x7fx
+pretty c1x
+chassis 
+chassis desktop
+chassis laptop
+chassis convertible
+chassis server
+chassis tablet
+chassis handset
+chassis watch
+chassis embedded
+chassis vm
+chassis container
+chassis Desktop
+chassis space ship
+chassis q"uote
+slug Living Room PC
+slug   --Hello__World..  
+slug UPPER lower 123
+slug caffè bar
+slug Kelvin İstanbul
+slug aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+slug ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-
+slug ---
+slug 
+slug x.y_z w
+slug 日本
+slug A--B  C

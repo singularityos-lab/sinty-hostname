@@ -86,10 +86,9 @@ Packaging files (bus policy, activation file, unit) are in `packaging/`.
 ## Build
 
     make build            # ./sinty-hostname and ./sinty-hostnamed
-    make static           # stripped static binaries for the image
     make test
-    go build ./...        # plain build
+    make check            # formatting and lint
 
-Requires Go >= 1.25 and Linux. The non-stdlib dependencies are
-`golang.org/x/sys/unix`, for `sethostname` and `uname`, and
-`github.com/godbus/dbus/v5` for the daemon.
+Written in [Foundation](https://lang.foundation). Requires the Foundation SDK
+1.0.0, Foundation Build and Linux. The `busservice`, `dbus`, `linux`,
+`sysfiles` and `texts` packages come from the Foundation registry.

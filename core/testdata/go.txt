@@ -1,0 +1,356 @@
+> state
+static="" default="sinty" transient="" source="default"
+chassis="" detected="" icon="computer"
+vendor="" model="" firmware="" id=""
+os="" cpe="" url=""
+file static=absent info=absent
+> write /etc/os-release NAME=Sinty\nPRETTY_NAME="Sinty OS 1"\nDEFAULT_HOSTNAME=sinty-box\nCPE_NAME=cpe:/o:sinty\nHOME_URL='https://sinty.dev'\n
+> write /etc/hostname from-etc\n
+> write /etc/machine-id 0123456789abcdef0123456789abcdef\n
+> write /etc/machine-info PRETTY_HOSTNAME="Shipped \\"Name\\""\nCHASSIS=laptop\n# note\nbroken\n
+> write /sys/class/dmi/id/sys_vendor  Acme Corp \n
+> write /sys/class/dmi/id/product_name Model X\n
+> write /sys/class/dmi/id/bios_version 1.2.3\n
+> write /sys/class/dmi/id/chassis_type 10\n
+> write /proc/cpuinfo flags : fpu vme\n
+> state
+static="" default="sinty-box" transient="" source="default"
+chassis="laptop" detected="laptop" icon="computer-laptop"
+vendor="Acme Corp" model="Model X" firmware="1.2.3" id="0123456789abcdef0123456789abcdef"
+info CHASSIS="laptop"
+info PRETTY_HOSTNAME="Shipped \"Name\""
+os="Sinty OS 1" cpe="cpe:/o:sinty" url="https://sinty.dev"
+file static=absent info=absent
+> set-transient sinty-box
+<nil>
+> set-static my-host
+<nil>
+> state
+static="my-host" default="sinty-box" transient="sinty-box" source="static"
+chassis="laptop" detected="laptop" icon="computer-laptop"
+vendor="Acme Corp" model="Model X" firmware="1.2.3" id="0123456789abcdef0123456789abcdef"
+info CHASSIS="laptop"
+info PRETTY_HOSTNAME="Shipped \"Name\""
+os="Sinty OS 1" cpe="cpe:/o:sinty" url="https://sinty.dev"
+file static="my-host\n" info=absent
+> set-static
+<nil>
+> state
+static="" default="sinty-box" transient="sinty-box" source="default"
+chassis="laptop" detected="laptop" icon="computer-laptop"
+vendor="Acme Corp" model="Model X" firmware="1.2.3" id="0123456789abcdef0123456789abcdef"
+info CHASSIS="laptop"
+info PRETTY_HOSTNAME="Shipped \"Name\""
+os="Sinty OS 1" cpe="cpe:/o:sinty" url="https://sinty.dev"
+file static=absent info=absent
+> set-static bad_name
+hostname contains '_'
+> set-static -x
+hostname labels cannot start or end with a hyphen
+> set-transient
+hostname is empty
+> set-info PRETTY_HOSTNAME Living Room PC
+<nil>
+> set-info LOCATION Rack 4, "left" $HOME `x` \\ end
+<nil>
+> set-info ICON_NAME computer-tv
+<nil>
+> set-info DEPLOYMENT prod.eu_1
+<nil>
+> set-info CHASSIS tablet
+<nil>
+> state
+static="" default="sinty-box" transient="sinty-box" source="default"
+chassis="tablet" detected="laptop" icon="computer-tv"
+vendor="Acme Corp" model="Model X" firmware="1.2.3" id="0123456789abcdef0123456789abcdef"
+info CHASSIS="tablet"
+info DEPLOYMENT="prod.eu_1"
+info ICON_NAME="computer-tv"
+info LOCATION="Rack 4, \"left\" $HOME `x` \\ end"
+info PRETTY_HOSTNAME="Living Room PC"
+os="Sinty OS 1" cpe="cpe:/o:sinty" url="https://sinty.dev"
+file static=absent info="CHASSIS=\"tablet\"\nDEPLOYMENT=\"prod.eu_1\"\nICON_NAME=\"computer-tv\"\nLOCATION=\"Rack 4, \\\"left\\\" \\$HOME \\`x\\` \\\\ end\"\nPRETTY_HOSTNAME=\"Living Room PC\"\n"
+> set-info CHASSIS spaceship
+unknown chassis "spaceship"
+> set-info ICON_NAME bad name
+icon_name contains ' '
+> set-info DEPLOYMENT a/b
+deployment contains '/'
+> set-info DEPLOYMENT caffè-٣
+<nil>
+> set-info ICON_NAME x☃
+icon_name contains '☃'
+> set-info PRETTY_HOSTNAME tab\there
+pretty hostname contains a control character
+> set-info LOCATION xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+pretty hostname is longer than 255 bytes
+> set-info OTHER v
+unknown field OTHER
+> set-info PRETTY_HOSTNAME 日本語
+<nil>
+> state
+static="" default="sinty-box" transient="sinty-box" source="default"
+chassis="tablet" detected="laptop" icon="computer-tv"
+vendor="Acme Corp" model="Model X" firmware="1.2.3" id="0123456789abcdef0123456789abcdef"
+info CHASSIS="tablet"
+info DEPLOYMENT="caffè-٣"
+info ICON_NAME="computer-tv"
+info LOCATION="Rack 4, \"left\" $HOME `x` \\ end"
+info PRETTY_HOSTNAME="日本語"
+os="Sinty OS 1" cpe="cpe:/o:sinty" url="https://sinty.dev"
+file static=absent info="CHASSIS=\"tablet\"\nDEPLOYMENT=\"caffè-٣\"\nICON_NAME=\"computer-tv\"\nLOCATION=\"Rack 4, \\\"left\\\" \\$HOME \\`x\\` \\\\ end\"\nPRETTY_HOSTNAME=\"日本語\"\n"
+> set-info PRETTY_HOSTNAME
+<nil>
+> set-info LOCATION
+<nil>
+> set-info ICON_NAME
+<nil>
+> set-info DEPLOYMENT
+<nil>
+> set-info CHASSIS
+<nil>
+> state
+static="" default="sinty-box" transient="sinty-box" source="default"
+chassis="laptop" detected="laptop" icon="computer-laptop"
+vendor="Acme Corp" model="Model X" firmware="1.2.3" id="0123456789abcdef0123456789abcdef"
+info CHASSIS="laptop"
+info PRETTY_HOSTNAME="Shipped \"Name\""
+os="Sinty OS 1" cpe="cpe:/o:sinty" url="https://sinty.dev"
+file static=absent info=absent
+> write /etc/machine-info 
+> write /sys/class/dmi/id/chassis_type 3\n
+> state
+static="" default="sinty-box" transient="sinty-box" source="default"
+chassis="desktop" detected="desktop" icon="computer-desktop"
+vendor="Acme Corp" model="Model X" firmware="1.2.3" id="0123456789abcdef0123456789abcdef"
+os="Sinty OS 1" cpe="cpe:/o:sinty" url="https://sinty.dev"
+file static=absent info=absent
+> write /sys/class/dmi/id/chassis_type 11\n
+> state
+static="" default="sinty-box" transient="sinty-box" source="default"
+chassis="handset" detected="handset" icon="computer-handset"
+vendor="Acme Corp" model="Model X" firmware="1.2.3" id="0123456789abcdef0123456789abcdef"
+os="Sinty OS 1" cpe="cpe:/o:sinty" url="https://sinty.dev"
+file static=absent info=absent
+> write /sys/class/dmi/id/chassis_type 17\n
+> state
+static="" default="sinty-box" transient="sinty-box" source="default"
+chassis="server" detected="server" icon="computer-server"
+vendor="Acme Corp" model="Model X" firmware="1.2.3" id="0123456789abcdef0123456789abcdef"
+os="Sinty OS 1" cpe="cpe:/o:sinty" url="https://sinty.dev"
+file static=absent info=absent
+> write /sys/class/dmi/id/chassis_type 30\n
+> state
+static="" default="sinty-box" transient="sinty-box" source="default"
+chassis="tablet" detected="tablet" icon="computer-tablet"
+vendor="Acme Corp" model="Model X" firmware="1.2.3" id="0123456789abcdef0123456789abcdef"
+os="Sinty OS 1" cpe="cpe:/o:sinty" url="https://sinty.dev"
+file static=absent info=absent
+> write /sys/class/dmi/id/chassis_type 32\n
+> state
+static="" default="sinty-box" transient="sinty-box" source="default"
+chassis="convertible" detected="convertible" icon="computer-convertible"
+vendor="Acme Corp" model="Model X" firmware="1.2.3" id="0123456789abcdef0123456789abcdef"
+os="Sinty OS 1" cpe="cpe:/o:sinty" url="https://sinty.dev"
+file static=absent info=absent
+> write /sys/class/dmi/id/chassis_type 35\n
+> state
+static="" default="sinty-box" transient="sinty-box" source="default"
+chassis="embedded" detected="embedded" icon="computer-embedded"
+vendor="Acme Corp" model="Model X" firmware="1.2.3" id="0123456789abcdef0123456789abcdef"
+os="Sinty OS 1" cpe="cpe:/o:sinty" url="https://sinty.dev"
+file static=absent info=absent
+> write /sys/class/dmi/id/chassis_type 99\n
+> state
+static="" default="sinty-box" transient="sinty-box" source="default"
+chassis="" detected="" icon="computer"
+vendor="Acme Corp" model="Model X" firmware="1.2.3" id="0123456789abcdef0123456789abcdef"
+os="Sinty OS 1" cpe="cpe:/o:sinty" url="https://sinty.dev"
+file static=absent info=absent
+> write /sys/class/dmi/id/chassis_type +9\n
+> state
+static="" default="sinty-box" transient="sinty-box" source="default"
+chassis="laptop" detected="laptop" icon="computer-laptop"
+vendor="Acme Corp" model="Model X" firmware="1.2.3" id="0123456789abcdef0123456789abcdef"
+os="Sinty OS 1" cpe="cpe:/o:sinty" url="https://sinty.dev"
+file static=absent info=absent
+> write /sys/class/dmi/id/chassis_type -9\n
+> state
+static="" default="sinty-box" transient="sinty-box" source="default"
+chassis="" detected="" icon="computer"
+vendor="Acme Corp" model="Model X" firmware="1.2.3" id="0123456789abcdef0123456789abcdef"
+os="Sinty OS 1" cpe="cpe:/o:sinty" url="https://sinty.dev"
+file static=absent info=absent
+> write /sys/class/dmi/id/chassis_type nine\n
+> state
+static="" default="sinty-box" transient="sinty-box" source="default"
+chassis="" detected="" icon="computer"
+vendor="Acme Corp" model="Model X" firmware="1.2.3" id="0123456789abcdef0123456789abcdef"
+os="Sinty OS 1" cpe="cpe:/o:sinty" url="https://sinty.dev"
+file static=absent info=absent
+> write /sys/class/dmi/id/chassis_type 
+> state
+static="" default="sinty-box" transient="sinty-box" source="default"
+chassis="" detected="" icon="computer"
+vendor="Acme Corp" model="Model X" firmware="1.2.3" id="0123456789abcdef0123456789abcdef"
+os="Sinty OS 1" cpe="cpe:/o:sinty" url="https://sinty.dev"
+file static=absent info=absent
+> write /sys/class/dmi/id/sys_vendor QEMU\n
+> state
+static="" default="sinty-box" transient="sinty-box" source="default"
+chassis="vm" detected="vm" icon="computer-vm"
+vendor="QEMU" model="Model X" firmware="1.2.3" id="0123456789abcdef0123456789abcdef"
+os="Sinty OS 1" cpe="cpe:/o:sinty" url="https://sinty.dev"
+file static=absent info=absent
+> write /sys/class/dmi/id/sys_vendor VMware, Inc.\n
+> state
+static="" default="sinty-box" transient="sinty-box" source="default"
+chassis="vm" detected="vm" icon="computer-vm"
+vendor="VMware, Inc." model="Model X" firmware="1.2.3" id="0123456789abcdef0123456789abcdef"
+os="Sinty OS 1" cpe="cpe:/o:sinty" url="https://sinty.dev"
+file static=absent info=absent
+> write /sys/class/dmi/id/sys_vendor Acme\n
+> write /proc/cpuinfo flags : fpu hypervisor vme\n
+> state
+static="" default="sinty-box" transient="sinty-box" source="default"
+chassis="vm" detected="vm" icon="computer-vm"
+vendor="Acme" model="Model X" firmware="1.2.3" id="0123456789abcdef0123456789abcdef"
+os="Sinty OS 1" cpe="cpe:/o:sinty" url="https://sinty.dev"
+file static=absent info=absent
+> write /etc/os-release 
+> write /usr/lib/os-release PRETTY_NAME=Fallback\nDEFAULT_HOSTNAME=bad_host\n
+> state
+static="" default="from-etc" transient="sinty-box" source="default"
+chassis="vm" detected="vm" icon="computer-vm"
+vendor="Acme" model="Model X" firmware="1.2.3" id="0123456789abcdef0123456789abcdef"
+os="Fallback" cpe="" url=""
+file static=absent info=absent
+> write /etc/hostname localhost\n
+> state
+static="" default="sinty" transient="sinty-box" source="default"
+chassis="vm" detected="vm" icon="computer-vm"
+vendor="Acme" model="Model X" firmware="1.2.3" id="0123456789abcdef0123456789abcdef"
+os="Fallback" cpe="" url=""
+file static=absent info=absent
+> hostname a
+<nil>
+> hostname A-b.c9
+<nil>
+> hostname sinty
+<nil>
+> hostname localhost
+localhost is reserved
+> hostname x.localhost
+localhost is reserved
+> hostname localhostx
+<nil>
+> hostname 
+hostname is empty
+> hostname .
+hostname has an empty label
+> hostname a..b
+hostname has an empty label
+> hostname a.
+hostname has an empty label
+> hostname .a
+hostname has an empty label
+> hostname -a
+hostname labels cannot start or end with a hyphen
+> hostname a-
+hostname labels cannot start or end with a hyphen
+> hostname a.-b
+hostname labels cannot start or end with a hyphen
+> hostname a_b
+hostname contains '_'
+> hostname a b
+hostname contains ' '
+> hostname caffè
+hostname contains 'è'
+> hostname a;b
+hostname contains ';'
+> hostname a\tb
+hostname contains '\t'
+> hostname aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+<nil>
+> hostname aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+hostname is longer than 64 characters
+> hostname a.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+<nil>
+> hostname ☃
+hostname contains '☃'
+> hostname a"b
+hostname contains '"'
+> hostname a'b
+hostname contains '\''
+> hostname a\\b
+hostname contains '\\'
+> pretty 
+<nil>
+> pretty Living Room PC
+<nil>
+> pretty tab\there
+pretty hostname contains a control character
+> pretty nl\nx
+pretty hostname contains a control character
+> pretty 日本語
+<nil>
+> pretty xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+<nil>
+> pretty xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+pretty hostname is longer than 255 bytes
+> pretty del\x7fx
+pretty hostname contains a control character
+> pretty c1x
+pretty hostname contains a control character
+> chassis 
+<nil>
+> chassis desktop
+<nil>
+> chassis laptop
+<nil>
+> chassis convertible
+<nil>
+> chassis server
+<nil>
+> chassis tablet
+<nil>
+> chassis handset
+<nil>
+> chassis watch
+<nil>
+> chassis embedded
+<nil>
+> chassis vm
+<nil>
+> chassis container
+<nil>
+> chassis Desktop
+unknown chassis "Desktop"
+> chassis space ship
+unknown chassis "space ship"
+> chassis q"uote
+unknown chassis "q\"uote"
+> slug Living Room PC
+"living-room-pc"
+> slug   --Hello__World..  
+"hello-world"
+> slug UPPER lower 123
+"upper-lower-123"
+> slug caffè bar
+"caff-bar"
+> slug Kelvin İstanbul
+"kelvin-istanbul"
+> slug aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+> slug ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-
+"ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab-ab"
+> slug ---
+""
+> slug 
+""
+> slug x.y_z w
+"x-y-z-w"
+> slug 日本
+""
+> slug A--B  C
+"a-b-c"

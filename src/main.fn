@@ -1,0 +1,29 @@
+package sinty.hostnamed
+
+import busservice
+import sinty.hostname
+import std.io
+
+fn main(args [String]) i32 {
+    const started = busservice.StartService(busName())
+    var bus = match started {
+        Ok(found): found
+        Err(reason): {
+            // Nothing can be done about a standard error that is closed.
+            discard io.WriteStderrText("sinty-hostnamed: " + reason + "\n")
+            return 1
+        }
+    }
+    const system = hostname.System { Root = "" }
+    while true {
+        const arrived = bus.AwaitCall()
+        match arrived {
+            None: {
+                bus.Close()
+                return 0
+            }
+            Some(call): Serve(&bus, call, system)
+        }
+    }
+    0
+}

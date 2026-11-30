@@ -1,0 +1,136 @@
+package sinty.hostname
+
+import std.env
+import std.fs
+import std.text
+import sysfiles
+import texts
+
+fn scratchRoot() String {
+    const configured = env.Get("TMPDIR") else {
+        return "/tmp"
+    }
+    match configured {
+        None: "/tmp"
+        Some(path): text.Copy(path)
+    }
+}
+
+fn unescaped(value String) String {
+    var out = texts.Replace(texts.Replace(value, "\\n", "\n"), "\\t", "\t")
+    out = texts.Replace(out, "\\x7f", texts.FromCode(127))
+    texts.Replace(out, "\\\\", "\\")
+}
+
+fn shown(result Result<void, String>) String {
+    match result {
+        Ok: "<nil>"
+        Err(reason): text.Copy(reason)
+    }
+}
+
+fn fileText(path String) String {
+    const content = fs.ReadTextSync(path, 1048576) else {
+        return "absent"
+    }
+    texts.Quoted(content)
+}
+
+fn pair(name String, value String) String {
+    name + "=" + texts.Quoted(value)
+}
+
+fn state(system System) String {
+    var out = pair("static", system.Static()) + " " + pair("default", system.Default()) + " " +
+        pair("transient", system.Transient()) + " " + pair("source", system.Source()) + "\n"
+    out += pair("chassis", system.Chassis()) + " " + pair("detected", system.DetectChassis()) +
+        " " + pair("icon", system.IconName()) + "\n"
+    out += pair("vendor", system.HardwareVendor()) + " " + pair("model", system.HardwareModel()) +
+        " " + pair("firmware", system.FirmwareVersion()) + " " + pair("id", system.MachineID()) +
+        "\n"
+    const info = system.MachineInfo()
+    const names = info.SortedNames()
+    var index = 0
+    while index < names.Len() {
+        out += "info " + pair(names.At(index), info.Get(names.At(index))) + "\n"
+        index += 1
+    }
+    const release = system.OSRelease()
+    out += pair("os", release.Get("PRETTY_NAME")) + " " + pair("cpe", release.Get("CPE_NAME")) +
+        " " + pair("url", release.Get("HOME_URL")) + "\n"
+    out + "file static=" + fileText(system.StaticFile()) + " info=" +
+        fileText(system.MachineInfoFile()) + "\n"
+}
+
+fn place(root String, rest String) void {
+    const halves = texts.Cut(rest, " ")
+    const path = root + halves.Before
+    const written = sysfiles.WriteAtomic(path, unescaped(halves.After), 420)
+    match written {
+        Ok: {}
+        Err(reason): panic(reason)
+    }
+}
+
+fn checked(operation String, argument String) String {
+    if operation == "hostname" return shown(ValidHostname(argument)) + "\n"
+    if operation == "pretty" return shown(ValidPretty(argument)) + "\n"
+    if operation == "chassis" return shown(ValidChassis(argument)) + "\n"
+    texts.Quoted(Slug(argument)) + "\n"
+}
+
+fn applied(system System, operation String, argument String) String {
+    if operation == "state" return state(system)
+    if operation == "set-static" return shown(system.SetStatic(argument)) + "\n"
+    if operation == "set-transient" return shown(system.SetTransient(argument)) + "\n"
+    if operation == "set-info" {
+        const halves = texts.Cut(argument, " ")
+        return shown(system.SetMachineInfo(halves.Before, halves.After)) + "\n"
+    }
+    checked(operation, argument)
+}
+
+test "a system keeps its names and details as the reference does" {
+    const wanted = fs.ReadTextSync("testdata/go.txt", 4194304) else {
+        panic("no reference")
+    }
+    const script = fs.ReadTextSync("testdata/script.txt", 4194304) else {
+        panic("no script")
+    }
+    const root = fs.CreateTempDirectory(scratchRoot(), "hostname-") else {
+        panic("no scratch directory")
+    }
+    const system = System { Root = text.Copy(root) }
+    var out = ""
+    const lines = texts.Split(script, 10)
+    var index = 0
+    while index + 1 < lines.Len() {
+        const line = lines.At(index)
+        index += 1
+        const halves = texts.Cut(line, " ")
+        out += "> " + line + "\n"
+        if halves.Before == "write" {
+            place(root, halves.After)
+            continue
+        }
+        out += applied(system, halves.Before, unescaped(halves.After))
+    }
+    if out != wanted {
+        const kept = sysfiles.WriteAtomic(scratchRoot() + "/hostname-got.txt", out, 420)
+        match kept {
+            Ok: {}
+            Err(reason): panic(reason)
+        }
+    }
+    fs.RemoveTree(root, 64, 8) else {
+        panic("cannot remove the directory")
+    }
+    expect(out == wanted)
+}
+
+test "the running system tells its kernel and its name" {
+    const kernel = KernelInfo()
+    expect(kernel.Name == "Linux" && kernel.Release != "" && kernel.Version != "")
+    const system = System { Root = "" }
+    expect(system.Transient() != "")
+}

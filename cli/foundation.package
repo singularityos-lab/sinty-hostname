@@ -1,0 +1,8 @@
+format foundation.package/v1
+name sinty.hostnamectl
+version 1.0.0
+language 1
+source src
+dependency sinty.hostname 1.0.0 path ../core
+dependency linux ^0.1.9 registry foundation
+dependency texts ^0.1.1 registry foundation
