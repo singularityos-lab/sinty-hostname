@@ -1,0 +1,4 @@
+format foundation.workspace/v1
+member core core library
+member sinty-hostname sinty-hostname
+member sinty-hostnamed sinty-hostnamed

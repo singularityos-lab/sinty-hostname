@@ -4,7 +4,7 @@ target linux
 package busservice 0.1.2 sha256:9070ac1ae2f05f0e0805edcb26e80436e0ceecbb9e0f3bcfd95785e177990f19 registry foundation
 package dbus 0.1.0 sha256:d4a588db9b4495b460ee837e5c09aecfd42eab4f453927000b8a888deab86cee registry foundation
 package linux 0.1.9 sha256:287219a71cd5bb3c6ef4a6cc25c98021a57b6c5adab05a6eb34c3217d9e93910 registry foundation
-package sinty.hostname 1.0.0 sha256:d39056caa1566da6838d26c63f82588787200aab4e82ee318bb09e7cdb09eac1 path core
+package sinty.hostname 1.0.0 sha256:d39056caa1566da6838d26c63f82588787200aab4e82ee318bb09e7cdb09eac1 path ../core
 package sysfiles 0.1.0 sha256:2fc120645dc00e619e3397aa3845b853df0b91c47b7c522192127dcd09cb5619 registry foundation
 package texts 0.1.1 sha256:3cebc1d69493743c1d19fa1a140ce146b0eb5de0b97a8310ad63d89e6e8eaf5c registry foundation
 edge busservice dbus

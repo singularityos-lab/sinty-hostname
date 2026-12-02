@@ -85,7 +85,7 @@ Packaging files (bus policy, activation file, unit) are in `packaging/`.
 
 ## Build
 
-    make build            # ./sinty-hostname and ./sinty-hostnamed
+    make build            # build/sinty-hostname and build/sinty-hostnamed
     make test
     make check            # formatting and lint
 
