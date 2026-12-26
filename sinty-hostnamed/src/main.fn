@@ -3,8 +3,20 @@ package sinty.hostnamed
 import busservice
 import sinty.hostname
 import std.io
+import std.text
+
+// Reads `--state DIR`, the directory that holds the writable settings.
+fn stateOption(args [String]) String {
+    var next = false
+    for value in args {
+        if next return text.Copy(value)
+        next = value == "--state"
+    }
+    ""
+}
 
 fn main(args [String]) i32 {
+    const state = stateOption(args)
     const started = busservice.StartService(busName())
     var bus = match started {
         Ok(found): found
@@ -14,7 +26,7 @@ fn main(args [String]) i32 {
             return 1
         }
     }
-    const system = hostname.System { Root = "" }
+    const system = hostname.SystemIn(state)
     while true {
         const arrived = bus.AwaitCall()
         match arrived {

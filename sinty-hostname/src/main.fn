@@ -231,7 +231,7 @@ fn main(arguments [String]) i32 {
     for value in arguments {
         args.Append(text.Copy(value))
     }
-    const system = hostname.System { Root = "" }
+    const system = hostname.SystemIn("")
     if args.Len() == 0 return status(system)
     const verb = args.At(0)
     if verb == "-h" || verb == "--help" || verb == "help" {

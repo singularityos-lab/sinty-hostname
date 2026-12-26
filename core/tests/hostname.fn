@@ -100,7 +100,7 @@ test "a system keeps its names and details as the reference does" {
     const root = fs.CreateTempDirectory(scratchRoot(), "hostname-") else {
         panic("no scratch directory")
     }
-    const system = System { Root = text.Copy(root) }
+    const system = System { Root = text.Copy(root) State = StateDir() }
     var out = ""
     const lines = texts.Split(script, 10)
     var index = 0
@@ -131,6 +131,13 @@ test "a system keeps its names and details as the reference does" {
 test "the running system tells its kernel and its name" {
     const kernel = KernelInfo()
     expect(kernel.Name == "Linux" && kernel.Release != "" && kernel.Version != "")
-    const system = System { Root = "" }
+    const system = SystemIn("")
     expect(system.Transient() != "")
+    expect(system.StaticFile() == StateDir() + "/hostname")
+}
+
+test "the settings can live in the folder of the system" {
+    const system = SystemIn("/etc")
+    expect(system.StaticFile() == "/etc/hostname")
+    expect(system.MachineInfoFile() == "/etc/machine-info")
 }

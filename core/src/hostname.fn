@@ -17,6 +17,13 @@ fn FallbackDefault() String {
     "sinty"
 }
 
+// Creates the names of the running system, with the writable settings in
+// `state`, or in `StateDir` when it is empty.
+fn SystemIn(state String) System {
+    if state == "" return System { Root = "" State = StateDir() }
+    System { Root = "" State = text.Copy(state) }
+}
+
 // Lists the kinds of machine a chassis can be.
 fn ChassisKinds() texts.List {
     texts.Fields(
@@ -45,6 +52,8 @@ struct System {
     // Names a directory to look for every file under; empty on a running
     // system.
     Root String
+    // Names the directory that holds the writable settings.
+    State String
 
     fn path(self, name String) String {
         self.Root + name
@@ -52,12 +61,12 @@ struct System {
 
     // Names the file that holds the static hostname.
     fn StaticFile(self) String {
-        self.path(StateDir() + "/hostname")
+        self.path(self.State + "/hostname")
     }
 
     // Names the file that holds what the machine was told about itself.
     fn MachineInfoFile(self) String {
-        self.path(StateDir() + "/machine-info")
+        self.path(self.State + "/machine-info")
     }
 
     // Returns the hostname that was set to last, or nothing.
